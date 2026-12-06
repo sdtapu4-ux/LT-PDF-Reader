@@ -1,0 +1,22 @@
+<resources>
+    <string name="app_name">LT PDF Reader</string>
+    <string name="developer_credit">Developed by LT Tapu Sutradhar</string>
+    <string name="tagline_offline">Offline-First Liquid Glass PDF Suite</string>
+    <string name="nav_home">Home</string>
+    <string name="nav_tools">Tools</string>
+    <string name="nav_files">Library</string>
+    <string name="nav_settings">Settings</string>
+    <string name="cd_back">Navigate back</string>
+    <string name="cd_open_pdf">Open PDF document</string>
+    <string name="cd_search">Search</string>
+    <string name="cd_favorite">Toggle favorite</string>
+    <string name="cd_share">Share document</string>
+    <string name="cd_print">Print document</string>
+    <string name="cd_more_options">More options</string>
+    <string name="empty_library_title">Your Liquid Glass Vault is Empty</string>
+    <string name="empty_library_subtitle">Open a PDF from your device, scan a paper document, or create a brand-new PDF studio project.</string>
+    <string name="camera_permission_rationale">Camera access is required to capture document pages for scanning and OCR. No images leave your device.</string>
+    <string name="grant_camera_permission">Allow Camera</string>
+    <string name="open_with_chooser">Open PDF with</string>
+    <string name="share_pdf_chooser">Share PDF</string>
+</resources>

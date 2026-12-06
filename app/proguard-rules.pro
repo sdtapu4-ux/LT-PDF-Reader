@@ -1,0 +1,5 @@
+-keep,includedescriptorclasses class org.bouncycastle.** { *; }
+-dontwarn org.bouncycastle.**
+-keep class com.tom_roush.pdfbox.** { *; }
+-dontwarn com.tom_roush.pdfbox.**
+-keep class com.googlecode.tesseract.android.** { *; }

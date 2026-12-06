@@ -1,0 +1,6 @@
+{
+  "name": "LT PDF Reader",
+  "description": "All-in-one offline Android PDF productivity suite with Liquid Glass UI: read, create, edit, scan, OCR, merge, split, convert, sign, fill forms, compress, and secure PDFs.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
