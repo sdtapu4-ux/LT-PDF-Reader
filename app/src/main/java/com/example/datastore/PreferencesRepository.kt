@@ -5,6 +5,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.ui.theme.AnimationProfile
@@ -28,7 +29,10 @@ data class AppPreferences(
     val continuousReading: Boolean = true,
     val keepScreenOn: Boolean = false,
     val autosaveEnabled: Boolean = true,
-    val lastExportTreeUri: String? = null
+    val lastExportTreeUri: String? = null,
+    val hasCompletedFirstRunSetup: Boolean = false,
+    val lastLibraryScanAt: Long = 0L,
+    val autoBackgroundRefresh: Boolean = true
 )
 
 class PreferencesRepository(private val context: Context) {
@@ -42,6 +46,9 @@ class PreferencesRepository(private val context: Context) {
         val KEEP_SCREEN_ON = booleanPreferencesKey("keep_screen_on")
         val AUTOSAVE_ENABLED = booleanPreferencesKey("autosave_enabled")
         val LAST_EXPORT_TREE_URI = stringPreferencesKey("last_export_tree_uri")
+        val HAS_COMPLETED_FIRST_RUN_SETUP = booleanPreferencesKey("has_completed_first_run_setup")
+        val LAST_LIBRARY_SCAN_AT = longPreferencesKey("last_library_scan_at")
+        val AUTO_BACKGROUND_REFRESH = booleanPreferencesKey("auto_background_refresh")
     }
 
     val preferences: Flow<AppPreferences> = context.ltPdfDataStore.data.map { prefs ->
@@ -58,7 +65,10 @@ class PreferencesRepository(private val context: Context) {
             continuousReading = prefs[Keys.CONTINUOUS_READING] ?: true,
             keepScreenOn = prefs[Keys.KEEP_SCREEN_ON] ?: false,
             autosaveEnabled = prefs[Keys.AUTOSAVE_ENABLED] ?: true,
-            lastExportTreeUri = prefs[Keys.LAST_EXPORT_TREE_URI]
+            lastExportTreeUri = prefs[Keys.LAST_EXPORT_TREE_URI],
+            hasCompletedFirstRunSetup = prefs[Keys.HAS_COMPLETED_FIRST_RUN_SETUP] ?: false,
+            lastLibraryScanAt = prefs[Keys.LAST_LIBRARY_SCAN_AT] ?: 0L,
+            autoBackgroundRefresh = prefs[Keys.AUTO_BACKGROUND_REFRESH] ?: true
         )
     }
 
@@ -99,5 +109,17 @@ class PreferencesRepository(private val context: Context) {
             if (uri == null) it.remove(Keys.LAST_EXPORT_TREE_URI)
             else it[Keys.LAST_EXPORT_TREE_URI] = uri
         }
+    }
+
+    suspend fun setHasCompletedFirstRunSetup(completed: Boolean) {
+        context.ltPdfDataStore.edit { it[Keys.HAS_COMPLETED_FIRST_RUN_SETUP] = completed }
+    }
+
+    suspend fun setLastLibraryScanAt(timestamp: Long) {
+        context.ltPdfDataStore.edit { it[Keys.LAST_LIBRARY_SCAN_AT] = timestamp }
+    }
+
+    suspend fun setAutoBackgroundRefresh(enabled: Boolean) {
+        context.ltPdfDataStore.edit { it[Keys.AUTO_BACKGROUND_REFRESH] = enabled }
     }
 }

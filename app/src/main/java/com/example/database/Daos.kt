@@ -10,14 +10,23 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface DocumentDao {
-    @Query("SELECT * FROM documents WHERE isTrashed = 0 ORDER BY updatedAt DESC")
+    @Query("SELECT * FROM documents WHERE isTrashed = 0 ORDER BY modifiedAt DESC, updatedAt DESC")
     fun observeActiveDocuments(): Flow<List<DocumentEntity>>
 
-    @Query("SELECT * FROM documents WHERE isFavorite = 1 AND isTrashed = 0 ORDER BY updatedAt DESC")
+    @Query("SELECT * FROM documents WHERE isFavorite = 1 AND isTrashed = 0 ORDER BY modifiedAt DESC, updatedAt DESC")
     fun observeFavorites(): Flow<List<DocumentEntity>>
 
     @Query("SELECT * FROM documents WHERE isTrashed = 1 ORDER BY trashedAt DESC")
     fun observeTrashedDocuments(): Flow<List<DocumentEntity>>
+
+    @Query("SELECT * FROM documents")
+    suspend fun getAllDocuments(): List<DocumentEntity>
+
+    @Query("SELECT * FROM documents WHERE parentFolderUri = :parentUri")
+    suspend fun getByParentFolderUri(parentUri: String): List<DocumentEntity>
+
+    @Query("SELECT * FROM documents WHERE sourceType = :sourceType")
+    suspend fun getBySourceType(sourceType: String): List<DocumentEntity>
 
     @Query("SELECT * FROM documents WHERE uriString = :uri LIMIT 1")
     suspend fun getByUri(uri: String): DocumentEntity?
@@ -27,6 +36,9 @@ interface DocumentDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(document: DocumentEntity): Long
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAll(documents: List<DocumentEntity>): List<Long>
 
     @Update
     suspend fun update(document: DocumentEntity)
@@ -40,8 +52,14 @@ interface DocumentDao {
     @Query("UPDATE documents SET folderId = :folderId, updatedAt = :now WHERE id = :id")
     suspend fun assignFolder(id: Long, folderId: Long?, now: Long = System.currentTimeMillis())
 
-    @Query("UPDATE documents SET lastOpenedPage = :page, updatedAt = :now WHERE uriString = :uri")
+    @Query("UPDATE documents SET lastOpenedPage = :page, lastOpenedAt = :now, updatedAt = :now WHERE uriString = :uri")
     suspend fun updateProgress(uri: String, page: Int, now: Long = System.currentTimeMillis())
+
+    @Query("UPDATE documents SET pageCount = :pageCount, thumbnailPath = :thumbnailPath, isCorrupted = :isCorrupted WHERE uriString = :uri")
+    suspend fun updateInspectedMetadata(uri: String, pageCount: Int, thumbnailPath: String?, isCorrupted: Boolean)
+
+    @Query("UPDATE documents SET thumbnailPath = :thumbnailPath WHERE uriString = :uri")
+    suspend fun updateThumbnailPath(uri: String, thumbnailPath: String?)
 
     @Query("UPDATE documents SET isTrashed = 1, trashedAt = :now WHERE id = :id")
     suspend fun moveToTrash(id: Long, now: Long = System.currentTimeMillis())
@@ -51,6 +69,33 @@ interface DocumentDao {
 
     @Query("DELETE FROM documents WHERE id = :id")
     suspend fun deletePermanently(id: Long)
+
+    @Query("DELETE FROM documents WHERE uriString = :uri")
+    suspend fun deleteByUri(uri: String)
+}
+
+@Dao
+interface AuthorizedFolderDao {
+    @Query("SELECT * FROM authorized_folders ORDER BY addedAt ASC")
+    fun observeAll(): Flow<List<AuthorizedFolderEntity>>
+
+    @Query("SELECT * FROM authorized_folders ORDER BY addedAt ASC")
+    suspend fun getAll(): List<AuthorizedFolderEntity>
+
+    @Query("SELECT * FROM authorized_folders WHERE treeUriString = :treeUri LIMIT 1")
+    suspend fun getByTreeUri(treeUri: String): AuthorizedFolderEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(folder: AuthorizedFolderEntity): Long
+
+    @Query("UPDATE authorized_folders SET hasAccess = :hasAccess WHERE treeUriString = :treeUri")
+    suspend fun updateAccess(treeUri: String, hasAccess: Boolean)
+
+    @Query("UPDATE authorized_folders SET hasAccess = :hasAccess, pdfCount = :pdfCount, lastScannedAt = :scannedAt WHERE treeUriString = :treeUri")
+    suspend fun updateScanStats(treeUri: String, hasAccess: Boolean, pdfCount: Int, scannedAt: Long)
+
+    @Query("DELETE FROM authorized_folders WHERE treeUriString = :treeUri")
+    suspend fun deleteByTreeUri(treeUri: String)
 }
 
 @Dao

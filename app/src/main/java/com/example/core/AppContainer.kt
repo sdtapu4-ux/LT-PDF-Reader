@@ -4,6 +4,11 @@ import android.content.Context
 import com.example.database.DocumentRepository
 import com.example.database.LtPdfDatabase
 import com.example.datastore.PreferencesRepository
+import com.example.discovery.AndroidMediaStorePdfSource
+import com.example.discovery.AndroidPdfMetadataInspector
+import com.example.discovery.AndroidTreeDocumentSource
+import com.example.discovery.PdfDiscoveryEngine
+import com.example.discovery.PdfThumbnailManager
 import com.example.filemanagement.SafFileManager
 import com.example.ocr.OcrEngine
 import com.example.pdfengine.PdfAnnotationExporter
@@ -24,6 +29,19 @@ class AppContainer(context: Context) {
     val repository: DocumentRepository by lazy { DocumentRepository(database, fileManager) }
     val preferences: PreferencesRepository by lazy { PreferencesRepository(appContext) }
     val pageCache: PdfPageCache by lazy { PdfPageCache() }
+    val thumbnailManager: PdfThumbnailManager by lazy {
+        PdfThumbnailManager(appContext, pageCache, repository)
+    }
+    val discoveryEngine: PdfDiscoveryEngine by lazy {
+        PdfDiscoveryEngine(
+            repository = repository,
+            fileManager = fileManager,
+            preferencesRepository = preferences,
+            treeSource = AndroidTreeDocumentSource(appContext, fileManager),
+            mediaStoreSource = AndroidMediaStorePdfSource(appContext),
+            metadataInspector = AndroidPdfMetadataInspector(appContext)
+        )
+    }
     val inspectorEngine: PdfInspectorEngine by lazy { PdfInspectorEngine() }
     val creationEngine: PdfCreationEngine by lazy { PdfCreationEngine(appContext) }
     val annotationExporter: PdfAnnotationExporter by lazy { PdfAnnotationExporter() }

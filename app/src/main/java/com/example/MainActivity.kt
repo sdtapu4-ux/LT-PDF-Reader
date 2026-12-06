@@ -30,6 +30,7 @@ import com.example.feature.editor.PdfEditorScreen
 import com.example.feature.forms.FormsScreen
 import com.example.feature.home.HomeScreen
 import com.example.feature.home.HomeViewModel
+import com.example.feature.library.FolderDiscoverySetupScreen
 import com.example.feature.mergesplit.MergeSplitScreen
 import com.example.feature.ocr.OcrToolsScreen
 import com.example.feature.organizer.OrganizePdfScreen
@@ -51,9 +52,10 @@ class MainActivity : ComponentActivity() {
         val externalPdfUri: Uri? = if (intent?.action == Intent.ACTION_VIEW) intent.data else null
 
         setContent {
-            val prefs by appContainer.preferences.preferences.collectAsStateWithLifecycle(
-                initialValue = AppPreferences()
+            val prefsOrNull by appContainer.preferences.preferences.collectAsStateWithLifecycle(
+                initialValue = null
             )
+            val prefs = prefsOrNull ?: AppPreferences()
             var showSplash by remember { mutableStateOf(true) }
 
             LaunchedEffect(Unit) {
@@ -76,145 +78,167 @@ class MainActivity : ComponentActivity() {
                 }
 
                 Box(modifier = Modifier.fillMaxSize()) {
-                    NavHost(
-                        navController = navController,
-                        startDestination = LtRoute.Home
-                    ) {
-                        composable<LtRoute.Home> {
-                            HomeScreen(
-                                container = appContainer,
-                                viewModel = homeViewModel,
-                                darkTheme = prefs.darkTheme,
-                                onNavigate = { route -> navController.navigate(route) }
-                            )
-                        }
-                        composable<LtRoute.Reader> { backStackEntry ->
-                            val route = backStackEntry.toRoute<LtRoute.Reader>()
-                            val readerVm: PdfReaderViewModel = viewModel(
-                                factory = PdfReaderViewModel.factory(appContainer)
-                            )
-                            PdfReaderScreen(
-                                initialUriString = route.uriString,
-                                container = appContainer,
-                                viewModel = readerVm,
-                                darkTheme = prefs.darkTheme,
-                                onBack = { navController.popBackStack() },
-                                onNavigate = { dest -> navController.navigate(dest) }
-                            )
-                        }
-                        composable<LtRoute.CreatePdf> {
-                            CreatePdfScreen(
-                                container = appContainer,
-                                darkTheme = prefs.darkTheme,
-                                onBack = { navController.popBackStack() },
-                                onNavigate = { dest -> navController.navigate(dest) }
-                            )
-                        }
-                        composable<LtRoute.Editor> { backStackEntry ->
-                            val route = backStackEntry.toRoute<LtRoute.Editor>()
-                            PdfEditorScreen(
-                                initialUriString = route.uriString,
-                                container = appContainer,
-                                darkTheme = prefs.darkTheme,
-                                onBack = { navController.popBackStack() },
-                                onNavigate = { dest -> navController.navigate(dest) }
-                            )
-                        }
-                        composable<LtRoute.Scanner> {
-                            ScannerScreen(
-                                container = appContainer,
-                                darkTheme = prefs.darkTheme,
-                                onBack = { navController.popBackStack() },
-                                onNavigate = { dest -> navController.navigate(dest) }
-                            )
-                        }
-                        composable<LtRoute.MergeSplit> { backStackEntry ->
-                            val route = backStackEntry.toRoute<LtRoute.MergeSplit>()
-                            MergeSplitScreen(
-                                initialMode = route.mode,
-                                container = appContainer,
-                                darkTheme = prefs.darkTheme,
-                                onBack = { navController.popBackStack() },
-                                onNavigate = { dest -> navController.navigate(dest) }
-                            )
-                        }
-                        composable<LtRoute.Organize> { backStackEntry ->
-                            val route = backStackEntry.toRoute<LtRoute.Organize>()
-                            OrganizePdfScreen(
-                                initialUriString = route.uriString,
-                                container = appContainer,
-                                darkTheme = prefs.darkTheme,
-                                onBack = { navController.popBackStack() },
-                                onNavigate = { dest -> navController.navigate(dest) }
-                            )
-                        }
-                        composable<LtRoute.Converter> {
-                            ConverterScreen(
-                                container = appContainer,
-                                darkTheme = prefs.darkTheme,
-                                onBack = { navController.popBackStack() },
-                                onNavigate = { dest -> navController.navigate(dest) }
-                            )
-                        }
-                        composable<LtRoute.Security> { backStackEntry ->
-                            val route = backStackEntry.toRoute<LtRoute.Security>()
-                            SecurityScreen(
-                                initialUriString = route.uriString,
-                                container = appContainer,
-                                darkTheme = prefs.darkTheme,
-                                onBack = { navController.popBackStack() }
-                            )
-                        }
-                        composable<LtRoute.Signature> { backStackEntry ->
-                            val route = backStackEntry.toRoute<LtRoute.Signature>()
-                            SignatureScreen(
-                                initialUriString = route.uriString,
-                                container = appContainer,
-                                darkTheme = prefs.darkTheme,
-                                onBack = { navController.popBackStack() },
-                                onNavigate = { dest -> navController.navigate(dest) }
-                            )
-                        }
-                        composable<LtRoute.Compressor> { backStackEntry ->
-                            val route = backStackEntry.toRoute<LtRoute.Compressor>()
-                            CompressorScreen(
-                                initialUriString = route.uriString,
-                                container = appContainer,
-                                darkTheme = prefs.darkTheme,
-                                onBack = { navController.popBackStack() }
-                            )
-                        }
-                        composable<LtRoute.OcrTools> {
-                            OcrToolsScreen(
-                                container = appContainer,
-                                darkTheme = prefs.darkTheme,
-                                onBack = { navController.popBackStack() },
-                                onNavigate = { dest -> navController.navigate(dest) }
-                            )
-                        }
-                        composable<LtRoute.Forms> { backStackEntry ->
-                            val route = backStackEntry.toRoute<LtRoute.Forms>()
-                            FormsScreen(
-                                initialUriString = route.uriString,
-                                container = appContainer,
-                                darkTheme = prefs.darkTheme,
-                                onBack = { navController.popBackStack() },
-                                onNavigate = { dest -> navController.navigate(dest) }
-                            )
-                        }
-                        composable<LtRoute.Compare> {
-                            ComparePdfScreen(
-                                container = appContainer,
-                                darkTheme = prefs.darkTheme,
-                                onBack = { navController.popBackStack() }
-                            )
-                        }
-                        composable<LtRoute.Settings> {
-                            SettingsScreen(
-                                container = appContainer,
-                                darkTheme = prefs.darkTheme,
-                                onBack = { navController.popBackStack() }
-                            )
+                    if (prefsOrNull != null && !prefs.hasCompletedFirstRunSetup && externalPdfUri == null) {
+                        FolderDiscoverySetupScreen(
+                            container = appContainer,
+                            homeViewModel = homeViewModel,
+                            darkTheme = prefs.darkTheme,
+                            isFirstRun = true,
+                            onContinueToLibrary = { homeViewModel.completeFirstRunSetup() },
+                            onBack = { homeViewModel.completeFirstRunSetup() }
+                        )
+                    } else {
+                        NavHost(
+                            navController = navController,
+                            startDestination = LtRoute.Home
+                        ) {
+                            composable<LtRoute.Home> {
+                                HomeScreen(
+                                    container = appContainer,
+                                    viewModel = homeViewModel,
+                                    darkTheme = prefs.darkTheme,
+                                    onNavigate = { route -> navController.navigate(route) }
+                                )
+                            }
+                            composable<LtRoute.FolderSetup> {
+                                FolderDiscoverySetupScreen(
+                                    container = appContainer,
+                                    homeViewModel = homeViewModel,
+                                    darkTheme = prefs.darkTheme,
+                                    isFirstRun = false,
+                                    onContinueToLibrary = { navController.popBackStack() },
+                                    onBack = { navController.popBackStack() }
+                                )
+                            }
+                            composable<LtRoute.Reader> { backStackEntry ->
+                                val route = backStackEntry.toRoute<LtRoute.Reader>()
+                                val readerVm: PdfReaderViewModel = viewModel(
+                                    factory = PdfReaderViewModel.factory(appContainer)
+                                )
+                                PdfReaderScreen(
+                                    initialUriString = route.uriString,
+                                    container = appContainer,
+                                    viewModel = readerVm,
+                                    darkTheme = prefs.darkTheme,
+                                    onBack = { navController.popBackStack() },
+                                    onNavigate = { dest -> navController.navigate(dest) }
+                                )
+                            }
+                            composable<LtRoute.CreatePdf> {
+                                CreatePdfScreen(
+                                    container = appContainer,
+                                    darkTheme = prefs.darkTheme,
+                                    onBack = { navController.popBackStack() },
+                                    onNavigate = { dest -> navController.navigate(dest) }
+                                )
+                            }
+                            composable<LtRoute.Editor> { backStackEntry ->
+                                val route = backStackEntry.toRoute<LtRoute.Editor>()
+                                PdfEditorScreen(
+                                    initialUriString = route.uriString,
+                                    container = appContainer,
+                                    darkTheme = prefs.darkTheme,
+                                    onBack = { navController.popBackStack() },
+                                    onNavigate = { dest -> navController.navigate(dest) }
+                                )
+                            }
+                            composable<LtRoute.Scanner> {
+                                ScannerScreen(
+                                    container = appContainer,
+                                    darkTheme = prefs.darkTheme,
+                                    onBack = { navController.popBackStack() },
+                                    onNavigate = { dest -> navController.navigate(dest) }
+                                )
+                            }
+                            composable<LtRoute.MergeSplit> { backStackEntry ->
+                                val route = backStackEntry.toRoute<LtRoute.MergeSplit>()
+                                MergeSplitScreen(
+                                    initialMode = route.mode,
+                                    container = appContainer,
+                                    darkTheme = prefs.darkTheme,
+                                    onBack = { navController.popBackStack() },
+                                    onNavigate = { dest -> navController.navigate(dest) }
+                                )
+                            }
+                            composable<LtRoute.Organize> { backStackEntry ->
+                                val route = backStackEntry.toRoute<LtRoute.Organize>()
+                                OrganizePdfScreen(
+                                    initialUriString = route.uriString,
+                                    container = appContainer,
+                                    darkTheme = prefs.darkTheme,
+                                    onBack = { navController.popBackStack() },
+                                    onNavigate = { dest -> navController.navigate(dest) }
+                                )
+                            }
+                            composable<LtRoute.Converter> {
+                                ConverterScreen(
+                                    container = appContainer,
+                                    darkTheme = prefs.darkTheme,
+                                    onBack = { navController.popBackStack() },
+                                    onNavigate = { dest -> navController.navigate(dest) }
+                                )
+                            }
+                            composable<LtRoute.Security> { backStackEntry ->
+                                val route = backStackEntry.toRoute<LtRoute.Security>()
+                                SecurityScreen(
+                                    initialUriString = route.uriString,
+                                    container = appContainer,
+                                    darkTheme = prefs.darkTheme,
+                                    onBack = { navController.popBackStack() }
+                                )
+                            }
+                            composable<LtRoute.Signature> { backStackEntry ->
+                                val route = backStackEntry.toRoute<LtRoute.Signature>()
+                                SignatureScreen(
+                                    initialUriString = route.uriString,
+                                    container = appContainer,
+                                    darkTheme = prefs.darkTheme,
+                                    onBack = { navController.popBackStack() },
+                                    onNavigate = { dest -> navController.navigate(dest) }
+                                )
+                            }
+                            composable<LtRoute.Compressor> { backStackEntry ->
+                                val route = backStackEntry.toRoute<LtRoute.Compressor>()
+                                CompressorScreen(
+                                    initialUriString = route.uriString,
+                                    container = appContainer,
+                                    darkTheme = prefs.darkTheme,
+                                    onBack = { navController.popBackStack() }
+                                )
+                            }
+                            composable<LtRoute.OcrTools> {
+                                OcrToolsScreen(
+                                    container = appContainer,
+                                    darkTheme = prefs.darkTheme,
+                                    onBack = { navController.popBackStack() },
+                                    onNavigate = { dest -> navController.navigate(dest) }
+                                )
+                            }
+                            composable<LtRoute.Forms> { backStackEntry ->
+                                val route = backStackEntry.toRoute<LtRoute.Forms>()
+                                FormsScreen(
+                                    initialUriString = route.uriString,
+                                    container = appContainer,
+                                    darkTheme = prefs.darkTheme,
+                                    onBack = { navController.popBackStack() },
+                                    onNavigate = { dest -> navController.navigate(dest) }
+                                )
+                            }
+                            composable<LtRoute.Compare> {
+                                ComparePdfScreen(
+                                    container = appContainer,
+                                    darkTheme = prefs.darkTheme,
+                                    onBack = { navController.popBackStack() }
+                                )
+                            }
+                            composable<LtRoute.Settings> {
+                                SettingsScreen(
+                                    container = appContainer,
+                                    darkTheme = prefs.darkTheme,
+                                    onBack = { navController.popBackStack() },
+                                    onManageFolders = { navController.navigate(LtRoute.FolderSetup) }
+                                )
+                            }
                         }
                     }
 

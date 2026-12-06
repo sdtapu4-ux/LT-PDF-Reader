@@ -53,6 +53,32 @@ class SafFileManager(private val context: Context) {
         }
     }
 
+    fun hasPersistedTreeReadPermission(treeUri: Uri): Boolean {
+        return runCatching {
+            context.contentResolver.persistedUriPermissions.any {
+                it.uri == treeUri && it.isReadPermission
+            }
+        }.getOrDefault(false)
+    }
+
+    fun releasePersistedTreePermission(treeUri: Uri) {
+        runCatching {
+            context.contentResolver.releasePersistableUriPermission(
+                treeUri,
+                Intent.FLAG_GRANT_READ_URI_PERMISSION
+            )
+        }
+    }
+
+    fun buildInitialFolderHintUri(folderSegment: String): Uri? {
+        return runCatching {
+            android.provider.DocumentsContract.buildDocumentUri(
+                "com.android.externalstorage.documents",
+                "primary:$folderSegment"
+            )
+        }.getOrNull()
+    }
+
     fun isUriAccessible(uri: Uri): Boolean {
         return try {
             if (uri.scheme == "file") {
@@ -95,6 +121,28 @@ class SafFileManager(private val context: Context) {
                         if (idx >= 0) cursor.getLong(idx) else 0L
                     } else 0L
                 } ?: 0L
+        } catch (_: Exception) {
+            0L
+        }
+    }
+
+    fun resolveLastModified(uri: Uri): Long {
+        if (uri.scheme == "file") {
+            return uri.path?.let { File(it).lastModified() } ?: 0L
+        }
+        return try {
+            context.contentResolver.query(
+                uri,
+                arrayOf(android.provider.DocumentsContract.Document.COLUMN_LAST_MODIFIED),
+                null,
+                null,
+                null
+            )?.use { cursor ->
+                if (cursor.moveToFirst()) {
+                    val idx = cursor.getColumnIndex(android.provider.DocumentsContract.Document.COLUMN_LAST_MODIFIED)
+                    if (idx >= 0) cursor.getLong(idx) else 0L
+                } else 0L
+            } ?: 0L
         } catch (_: Exception) {
             0L
         }

@@ -3,6 +3,7 @@ package com.example
 import android.content.Context
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -32,6 +33,18 @@ class ExampleRobolectricTest {
     fun dashboardRendersAllTabsAndToolsNavigationWorks() {
         composeRule.mainClock.advanceTimeBy(1000L)
         composeRule.waitForIdle()
+
+        composeRule.waitUntil(5000L) {
+            composeRule.onAllNodesWithTag("finish_folder_setup_button").fetchSemanticsNodes().isNotEmpty() ||
+                composeRule.onAllNodesWithTag("nav_tools_tab").fetchSemanticsNodes().isNotEmpty()
+        }
+
+        if (composeRule.onAllNodesWithTag("finish_folder_setup_button").fetchSemanticsNodes().isNotEmpty()) {
+            composeRule.onNodeWithTag("finish_folder_setup_button").performClick()
+            composeRule.waitUntil(5000L) {
+                composeRule.onAllNodesWithTag("nav_tools_tab").fetchSemanticsNodes().isNotEmpty()
+            }
+        }
 
         composeRule.onNodeWithText("LT PDF Reader").assertIsDisplayed()
         composeRule.onNodeWithTag("nav_tools_tab").performClick()

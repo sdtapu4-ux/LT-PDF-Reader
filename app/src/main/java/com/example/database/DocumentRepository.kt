@@ -1,8 +1,21 @@
 package com.example.database
 
 import android.net.Uri
+import androidx.room.withTransaction
 import com.example.filemanagement.SafFileManager
 import kotlinx.coroutines.flow.Flow
+
+data class DiscoveredPdfRecord(
+    val uriString: String,
+    val displayName: String,
+    val fileSizeBytes: Long,
+    val modifiedAt: Long,
+    val parentFolderUri: String?,
+    val folderName: String,
+    val sourceType: String,
+    val pageCount: Int = 0,
+    val isCorrupted: Boolean = false
+)
 
 class DocumentRepository(
     private val database: LtPdfDatabase,
@@ -13,31 +26,182 @@ class DocumentRepository(
     val trashedDocuments: Flow<List<DocumentEntity>> = database.documentDao().observeTrashedDocuments()
     val recentDocuments: Flow<List<RecentDocumentEntity>> = database.recentDocumentDao().observeRecent()
     val folders: Flow<List<FolderEntity>> = database.folderDao().observeFolders()
+    val authorizedFolders: Flow<List<AuthorizedFolderEntity>> = database.authorizedFolderDao().observeAll()
     val signatures: Flow<List<SignatureEntity>> = database.signatureDao().observeSignatures()
     val history: Flow<List<ProcessingHistoryEntity>> = database.processingHistoryDao().observeHistory()
+
+    suspend fun getAuthorizedFolders(): List<AuthorizedFolderEntity> =
+        database.authorizedFolderDao().getAll()
+
+    suspend fun upsertAuthorizedFolder(folder: AuthorizedFolderEntity): Long {
+        val existing = database.authorizedFolderDao().getByTreeUri(folder.treeUriString)
+        val merged = if (existing != null) {
+            existing.copy(
+                displayName = folder.displayName.ifBlank { existing.displayName },
+                category = folder.category,
+                hasAccess = folder.hasAccess,
+                pdfCount = if (folder.pdfCount > 0) folder.pdfCount else existing.pdfCount,
+                lastScannedAt = if (folder.lastScannedAt > 0L) folder.lastScannedAt else existing.lastScannedAt
+            )
+        } else {
+            folder
+        }
+        return database.authorizedFolderDao().upsert(merged)
+    }
+
+    suspend fun updateAuthorizedFolderScanStats(
+        treeUriString: String,
+        hasAccess: Boolean,
+        pdfCount: Int,
+        scannedAt: Long
+    ) {
+        database.authorizedFolderDao().updateScanStats(treeUriString, hasAccess, pdfCount, scannedAt)
+    }
+
+    suspend fun updateAuthorizedFolderAccess(treeUriString: String, hasAccess: Boolean) {
+        database.authorizedFolderDao().updateAccess(treeUriString, hasAccess)
+    }
+
+    suspend fun removeAuthorizedFolder(treeUriString: String, removeAssociatedDocs: Boolean = true) {
+        database.withTransaction {
+            database.authorizedFolderDao().deleteByTreeUri(treeUriString)
+            if (removeAssociatedDocs) {
+                val docs = database.documentDao().getByParentFolderUri(treeUriString)
+                docs.forEach { doc ->
+                    database.documentDao().deleteByUri(doc.uriString)
+                    database.recentDocumentDao().removeByUri(doc.uriString)
+                }
+            }
+        }
+    }
+
+    suspend fun syncScopeDocuments(
+        discovered: List<DiscoveredPdfRecord>,
+        parentFolderUriScope: String? = null,
+        sourceTypeScope: String? = null
+    ) {
+        val now = System.currentTimeMillis()
+        database.withTransaction {
+            val docDao = database.documentDao()
+            val recentDao = database.recentDocumentDao()
+            val discoveredUris = HashSet<String>(discovered.size)
+
+            val toUpsert = ArrayList<DocumentEntity>(discovered.size)
+            for (item in discovered) {
+                discoveredUris.add(item.uriString)
+                val existing = docDao.getByUri(item.uriString)
+                if (existing != null) {
+                    val fileChanged = existing.fileSizeBytes != item.fileSizeBytes ||
+                        (item.modifiedAt > 0L && existing.modifiedAt != item.modifiedAt)
+                    toUpsert.add(
+                        existing.copy(
+                            displayName = item.displayName.ifBlank { existing.displayName },
+                            fileSizeBytes = if (item.fileSizeBytes > 0L) item.fileSizeBytes else existing.fileSizeBytes,
+                            modifiedAt = if (item.modifiedAt > 0L) item.modifiedAt else existing.modifiedAt,
+                            parentFolderUri = item.parentFolderUri ?: existing.parentFolderUri,
+                            folderName = item.folderName.ifBlank { existing.folderName },
+                            sourceType = item.sourceType,
+                            pageCount = if (fileChanged && item.pageCount > 0) item.pageCount
+                            else if (existing.pageCount > 0) existing.pageCount else item.pageCount,
+                            thumbnailPath = if (fileChanged) null else existing.thumbnailPath,
+                            isCorrupted = if (fileChanged) item.isCorrupted else existing.isCorrupted,
+                            updatedAt = now
+                        )
+                    )
+                } else {
+                    toUpsert.add(
+                        DocumentEntity(
+                            uriString = item.uriString,
+                            displayName = item.displayName,
+                            parentFolderUri = item.parentFolderUri,
+                            folderName = item.folderName,
+                            fileSizeBytes = item.fileSizeBytes,
+                            modifiedAt = if (item.modifiedAt > 0L) item.modifiedAt else now,
+                            pageCount = item.pageCount,
+                            sourceType = item.sourceType,
+                            isCorrupted = item.isCorrupted,
+                            createdAt = now,
+                            updatedAt = now
+                        )
+                    )
+                }
+            }
+
+            if (toUpsert.isNotEmpty()) {
+                docDao.upsertAll(toUpsert)
+            }
+
+            val existingInScope = when {
+                parentFolderUriScope != null -> docDao.getByParentFolderUri(parentFolderUriScope)
+                sourceTypeScope != null -> docDao.getBySourceType(sourceTypeScope)
+                else -> emptyList()
+            }
+            for (oldDoc in existingInScope) {
+                if (oldDoc.uriString !in discoveredUris) {
+                    docDao.deleteByUri(oldDoc.uriString)
+                    recentDao.removeByUri(oldDoc.uriString)
+                }
+            }
+        }
+    }
+
+    suspend fun updateInspectedMetadata(
+        uriString: String,
+        pageCount: Int,
+        thumbnailPath: String?,
+        isCorrupted: Boolean
+    ) {
+        database.documentDao().updateInspectedMetadata(uriString, pageCount, thumbnailPath, isCorrupted)
+    }
+
+    suspend fun updateThumbnailPath(uriString: String, thumbnailPath: String?) {
+        database.documentDao().updateThumbnailPath(uriString, thumbnailPath)
+    }
+
+    suspend fun getAllDocumentsSnapshot(): List<DocumentEntity> =
+        database.documentDao().getAllDocuments()
+
+    suspend fun removeDocumentsByUris(uris: List<String>) {
+        if (uris.isEmpty()) return
+        database.withTransaction {
+            uris.forEach { uri ->
+                database.documentDao().deleteByUri(uri)
+                database.recentDocumentDao().removeByUri(uri)
+            }
+        }
+    }
 
     suspend fun registerOpenedDocument(uri: Uri, pageCount: Int, currentPage: Int = 0): DocumentEntity {
         val uriString = uri.toString()
         val existing = database.documentDao().getByUri(uriString)
         val name = fileManager.resolveDisplayName(uri)
         val size = fileManager.resolveFileSize(uri)
+        val modified = fileManager.resolveLastModified(uri)
         val now = System.currentTimeMillis()
         val entity = if (existing != null) {
             existing.copy(
                 displayName = existing.displayName.ifBlank { name },
                 fileSizeBytes = if (size > 0) size else existing.fileSizeBytes,
+                modifiedAt = if (modified > 0L) modified else existing.modifiedAt,
                 pageCount = if (pageCount > 0) pageCount else existing.pageCount,
                 lastOpenedPage = currentPage.coerceAtLeast(existing.lastOpenedPage),
+                lastOpenedAt = now,
                 isTrashed = false,
                 updatedAt = now
             )
         } else {
+            val isVault = uri.scheme == "file" &&
+                uri.path?.startsWith(fileManager.vaultDir.absolutePath) == true
             DocumentEntity(
                 uriString = uriString,
                 displayName = name,
+                folderName = if (isVault) "Local Vault" else "Imported PDFs",
                 fileSizeBytes = size,
+                modifiedAt = if (modified > 0L) modified else now,
                 pageCount = pageCount,
                 lastOpenedPage = currentPage,
+                lastOpenedAt = now,
+                sourceType = if (isVault) "VAULT" else "IMPORTED",
                 updatedAt = now
             )
         }

@@ -13,6 +13,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CleaningServices
+import androidx.compose.material.icons.filled.FolderOpen
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
@@ -32,6 +35,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.core.AppContainer
@@ -53,7 +57,8 @@ import kotlinx.coroutines.launch
 fun SettingsScreen(
     container: AppContainer,
     darkTheme: Boolean,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    onManageFolders: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -148,6 +153,50 @@ fun SettingsScreen(
                 }
 
                 item {
+                    GlassCard(accentColor = CyanGlow) {
+                        Text("Automatic PDF Discovery", style = MaterialTheme.typography.titleMedium)
+                        Spacer(modifier = Modifier.height(6.dp))
+                        SettingSwitchRow(
+                            title = "Background Library Sync (WorkManager)",
+                            checked = prefs.autoBackgroundRefresh,
+                            onCheckedChange = { enabled ->
+                                scope.launch { container.preferences.setAutoBackgroundRefresh(enabled) }
+                            }
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            OutlinedButton(
+                                onClick = onManageFolders,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("settings_manage_folders_button")
+                            ) {
+                                Icon(Icons.Default.FolderOpen, contentDescription = null)
+                                Text(" Folders")
+                            }
+                            OutlinedButton(
+                                onClick = {
+                                    scope.launch {
+                                        val res = container.discoveryEngine.scanAllNow(inspectMetadataLimit = 80)
+                                        storageInfo = container.fileManager.getStorageInfo()
+                                        snackbarHostState.showSnackbar("Scanned library: ${res.pdfsDiscovered} PDFs indexed.")
+                                    }
+                                },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("settings_scan_now_button")
+                            ) {
+                                Icon(Icons.Default.Refresh, contentDescription = null)
+                                Text(" Scan Now")
+                            }
+                        }
+                    }
+                }
+
+                item {
                     GlassCard(accentColor = VioletAccent) {
                         Text("Storage & Cache Management", style = MaterialTheme.typography.titleMedium)
                         Spacer(modifier = Modifier.height(6.dp))
@@ -168,7 +217,7 @@ fun SettingsScreen(
                                 snackbarHostState.showSnackbar("Cleared temporary cache & bitmap LRU cache.")
                             }
                         }) {
-                            androidx.compose.material3.Icon(Icons.Default.CleaningServices, null)
+                            Icon(Icons.Default.CleaningServices, null)
                             Text(" Clean Temporary Cache")
                         }
                     }
